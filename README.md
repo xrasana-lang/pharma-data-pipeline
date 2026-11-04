@@ -1,84 +1,117 @@
-# pharma-data-pipeline
+# Pharmaceutical Data Quality Pipeline
 
-A learning project that builds a data pipeline for a pharmaceutical reagent inventory and waste dataset.
+A reproducible Python data pipeline for profiling, cleaning, validating, and documenting pharmaceutical reagent inventory and waste data.
 
-The data is **synthetic, but it is based on real-world data**. Real data could not be used for confidentiality reasons. The profiling and cleaning steps address the data quality problems found in it. The Excel files stay in `data/raw` and are never pushed to GitHub.
+The project uses synthetic data based on a real pharmaceutical laboratory scenario. The source Excel workbooks are confidential and are therefore not included in the repository. The work demonstrates how data-quality investigation can turn inconsistent operational records into trusted, analysis-ready outputs.
 
-## Purpose
+## Why this project matters
 
-This project supports a study of why so much reagent stock is wasted in a pharmaceutical laboratory, and what could reduce it. Possible causes include expired reagents and contamination, and possible improvements are in how reagents are ordered and stored. The wider aim is a process where chemicals are ordered on time, stored correctly, tracked from order to use and available when needed, with as little waste as possible.
+The business question is why reagent stock is wasted and what could reduce that waste. Possible causes include expired reagents, contamination, ordering decisions, and storage or tracking problems.
 
-The pipeline cleans and validates the ordering, receiving, inventory and waste records so that analysis of these questions can be trusted. Where records disagree, for example waste cost, batch status and expiry dates, the disagreement is itself a finding about tracking. These findings are recorded in `docs/decisions.md`.
+The pipeline does not silently overwrite inconsistencies. When records disagree—for example, around waste cost, batch status, expiry dates, or order-to-batch links—the issue is investigated, the decision is documented, and the limitation is preserved where the data cannot support a reliable correction.
 
-## Status
-
-| Table | Profiled | Cleaned | Decisions |
-|---|---|---|---|
-| Suppliers | Yes | Yes | D1, D2 |
-| Purchase_Orders | Yes | Yes | D3, D9 |
-| Batch_Inventory | Yes | Yes | D4, D5 |
-| Storage_Locations | Yes | Not changed | D6 |
-| Reagents | Partly | Yes | D7, D8 |
-
-## Data flow
+## Pipeline architecture
 
 ```mermaid
-flowchart TD
-    RAW["data/raw<br/>Excel workbooks"]
+flowchart LR
+    RAW["data/raw<br/>Excel workbooks"] --> PROFILE["Profile source tables"]
+    PROFILE --> CLEAN["Clean and standardise"]
+    CLEAN --> OUTPUT["data/processed<br/>typed Parquet files"]
+    OUTPUT --> CHECK["Run validation and relationship checks"]
+    CHECK --> DOC["Document decisions and limitations"]
 
-    RAW --> PR[profile_reagents.py]
-    RAW --> PS[profile_suppliers.py]
-    RAW --> PPO[profile_purchase_orders.py]
-    RAW --> PB["profile_batch_inventory.py<br/>also checks Storage_Locations"]
-    RAW --> DD[read_data_dictionary.py]
-
-    PR --> CR[clean_reagents.py]
-    PS --> CS[clean_suppliers.py]
-    PPO --> CPO[clean_purchase_orders.py]
-    PB --> CB[clean_batch_inventory.py]
-    PB -.->|D6: documented, not fixed| SL[("Storage_Locations<br/>unchanged, not saved")]
-
-    CS -->|"D1: rename Merck variants<br/>D2: Country left alone"| OUT
-    CPO -->|"D3: parse mixed date formats<br/>D9: repair repeated PO_Number"| OUT
-    CB -->|"D4: flag and blank bad Expiry_Date<br/>D5: fill Lot_Number only"| OUT
-    CR -->|"D7: fill Hazard_Class with Unknown<br/>D8: labels left alone"| OUT
-
-    OUT["data/processed<br/>typed Parquet"]
-
-    OUT --> CK1[check_purchase_orders.py]
-    OUT --> CK2[check_batch_inventory.py]
-    OUT --> CK3[check_reagents.py]
-    OUT --> NEXT["next: database, SQL, tests, orchestration"]
-
-    style SL fill:#f9e79f
+    PROFILE --> P["profile_*.py"]
+    CLEAN --> C["clean_*.py"]
+    CHECK --> V["check_*.py"]
 ```
 
-## Decisions
+The main flow is:
 
-The full reasoning and evidence for each decision is in `docs/decisions.md`.
+1. Read and profile the raw Excel tables without modifying the source files.
+2. Standardise types, dates, labels, identifiers, and missing values.
+3. Write cleaned, typed Parquet outputs to `data/processed/`.
+4. Run checks for field validity, relationships, dates, costs, and identifier sequences.
+5. Record the reasoning behind each important decision in [`docs/decisions.md`](docs/decisions.md).
 
-| ID | Table | Decision |
-|---|---|---|
-| D1 | Suppliers | Rename Merck, Merck SA and MERCK to Merck |
-| D2 | Suppliers | Supplier_ID and Country look inconsistent. Documented, Country left unchanged |
-| D3 | Purchase_Orders | Read Order_Date in three formats, slash dates as day/month/year |
-| D4 | Batch_Inventory | Blank the 14 bad Expiry_Date values and flag them |
-| D5 | Batch_Inventory | Fill missing Lot_Number with Unknown, leave missing Storage_Location |
-| D6 | Storage_Locations | Storage_Type and Temperature_Range do not match. Documented, not fixed |
-| D7 | Reagents | Fill missing Hazard_Class with Unknown |
-| D8 | Reagents | Some Hazard_Class labels look implausible. Documented, not fixed |
-   | D9 | Purchase_Orders | Repair 17 repeated PO000123 numbers by row position and keep the original value |
-   | D10 | Receipts and Batches | Order-to-receipt dates and the batch-to-order reagent link are unreliable. Documented, not fixed |
+## Data coverage
 
-## Project layout
+| Area | Profiled | Cleaned | Decisions |
+|---|---:|---:|---|
+| Suppliers | Yes | Yes | D1, D2 |
+| Purchase orders | Yes | Yes | D3, D9 |
+| Batch inventory | Yes | Yes | D4, D5 |
+| Storage locations | Yes | No changes | D6 |
+| Reagents | Partly | Yes | D7, D8 |
+| Waste transactions | Yes | Yes | D10 and related checks |
 
-- `data/raw` holds the original Excel files, which are never edited or committed
-- `data/processed` holds the cleaned Parquet files, which are not committed
-- `src` holds the profile, clean and check scripts
-- `docs/decisions.md` holds the decision record
+## Key data-quality decisions
 
-## Running it
+- Standardised supplier variants such as `Merck`, `Merck SA`, and `MERCK` to `Merck`.
+- Parsed purchase-order dates stored in three different formats.
+- Repaired 17 repeated purchase-order numbers by row position while preserving the original values for traceability.
+- Blank-filled 14 invalid expiry dates and flagged them rather than inventing replacements.
+- Filled missing lot numbers with `Unknown` while leaving missing storage locations unchanged.
+- Filled missing reagent hazard classes with `Unknown`; implausible labels remain documented for further review.
+- Investigated waste costs, waste dates, receipt dates, and order-to-batch links without claiming certainty where the source data is unreliable.
 
-1. Install [uv](https://docs.astral.sh/uv/) and run `uv sync`
-2. Put the two Excel files in `data/raw`
-3. Run a script from the project root, for example `uv run python src/clean_suppliers.py`
+The full evidence and rationale are in [`docs/decisions.md`](docs/decisions.md).
+
+## What this demonstrates
+
+This project demonstrates practical foundations for Data Engineering and Analytics Engineering roles:
+
+- Python-based ingestion, profiling, transformation, and validation
+- Reproducible project structure with `uv` and a locked environment
+- Handling inconsistent dates, labels, identifiers, missing values, and invalid records
+- Data-quality checks across tables and business relationships
+- Typed Parquet outputs for downstream analysis
+- Traceable decisions instead of silent data changes
+- Domain-aware interpretation of pharmaceutical inventory and waste workflows
+- Clear documentation of assumptions, unresolved issues, and next steps
+
+## Repository structure
+
+```text
+.
+├── data/
+│   ├── raw/                 # confidential source workbooks; not committed
+│   └── processed/           # generated typed Parquet outputs; not committed
+├── docs/
+│   └── decisions.md         # evidence and reasoning for cleaning decisions
+├── src/
+│   ├── profile_*.py         # source-table profiling scripts
+│   ├── clean_*.py           # cleaning and transformation scripts
+│   └── check_*.py           # validation and relationship checks
+├── pyproject.toml
+├── uv.lock
+└── README.md
+```
+
+## Running the project
+
+The source workbooks are not distributed with this repository. To run the pipeline with the original data:
+
+1. Install [uv](https://docs.astral.sh/uv/).
+2. Clone the repository and enter the project directory.
+3. Place the authorised Excel workbooks in `data/raw/`.
+4. Create the environment:
+
+   ```bash
+   uv sync
+   ```
+
+5. Run a profiling or cleaning script from the project root, for example:
+
+   ```bash
+   uv run python src/profile_suppliers.py
+   uv run python src/clean_suppliers.py
+   uv run python src/check_suppliers.py
+   ```
+
+The scripts write generated outputs to `data/processed/`, which is intentionally git-ignored.
+
+## Current limitations and next steps
+
+This is a portfolio learning project rather than a production deployment. The next engineering steps would be to add automated unit tests, a database target, orchestration with Airflow, structured logging, and a CI workflow that runs the checks on every change.
+
+The source data is synthetic and the raw workbooks are not available to reviewers, so the repository focuses on the pipeline design, quality reasoning, reproducibility, and documentation rather than public data reproduction.
