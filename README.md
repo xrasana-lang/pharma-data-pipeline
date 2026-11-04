@@ -105,7 +105,7 @@ The source workbooks are not distributed with this repository. To run the pipeli
    ```bash
    uv run python src/profile_suppliers.py
    uv run python src/clean_suppliers.py
-   uv run python src/check_suppliers.py
+   uv run python src/check_reagents.py
    ```
 
 The scripts write generated outputs to `data/processed/`, which is intentionally git-ignored.
