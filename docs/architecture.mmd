@@ -1,0 +1,37 @@
+flowchart LR
+    subgraph INPUT["Confidential inputs"]
+        RAW["Excel workbooks\nraw operational records"]
+    end
+
+    subgraph PREP["Prepare and understand"]
+        PROFILE["Profile tables\nnulls · types · duplicates"]
+        CLEAN["Clean and standardise\ndates · labels · identifiers"]
+    end
+
+    subgraph QUALITY["Quality gates"]
+        FIELD["Field checks\nvalidity · ranges · missingness"]
+        REL["Relationship checks\nkeys · dates · cross-table links"]
+        RULES["Business-rule checks\ncosts · expiry · sequences"]
+    end
+
+    subgraph OUTPUT["Trusted outputs"]
+        PARQUET["Typed Parquet\ndata/processed/"]
+        FINDINGS["Findings and flags\ntraceable decisions"]
+    end
+
+    RAW --> PROFILE --> CLEAN --> PARQUET
+    PARQUET --> FIELD
+    PARQUET --> REL
+    PARQUET --> RULES
+    FIELD --> FINDINGS
+    REL --> FINDINGS
+    RULES --> FINDINGS
+
+    classDef source fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E
+    classDef process fill:#ECFDF5,stroke:#0F766E,color:#134E4A
+    classDef quality fill:#FFF7ED,stroke:#EA580C,color:#7C2D12
+    classDef output fill:#F0FDF4,stroke:#16A34A,color:#14532D
+    class RAW source
+    class PROFILE,CLEAN process
+    class FIELD,REL,RULES quality
+    class PARQUET,FINDINGS output
