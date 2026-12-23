@@ -1,41 +1,21 @@
-# Waste_Transactions profiling
-# - read only, changes nothing
-import pandas as pd
+"""profile_waste_transactions — DEPRECATED shim.
 
-# Load the sheet
-# - file: Ubuntu_Pharma_Inventory_Dataset.xlsx
-# - sheet: Waste_Transactions
-# - run from project root (relative path)
-df = pd.read_excel("data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx", sheet_name="Waste_Transactions")
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-# Size
-# - rows, columns
-print(df.shape)
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
 
-# Column types
-# - name, type, filled-in count
-df.info()
+See README.md ("Running the project") and docs/decisions.md.
+"""
 
-# First look
-# - first 5 rows, all columns
-print(df.head().to_string())
+import sys
+from pathlib import Path
 
-# Duplicate keys
-# - 0 means every Waste_ID appears once
-print("duplicate Waste_ID:", df["Waste_ID"].duplicated().sum())
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-# Waste reasons
-# - each reason with its row count
-print(df["Waste_Reason"].value_counts())
+from pharma_pipeline.pipeline import main  # noqa: E402
 
-# Departments
-# - each department with its row count
-print(df["Department"].value_counts())
-
-# Number ranges
-# - min and max show zeros or negatives
-print(df[["Quantity_Wasted", "Waste_Cost_ZAR"]].describe())
-
-# Date range
-# - earliest and latest waste date
-print(df["Date"].min(), df["Date"].max())
+if __name__ == "__main__":
+    print("profile_waste_transactions: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())

@@ -2,12 +2,25 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+.ruff_cache/
 
 # Virtual environment (uv can rebuild it)
 .venv/
+
+# Build artifacts
+*.egg-info/
+build/
+dist/
+
+# Local environment / logs
+.env
+*.log
 
 # Data: keep the folders, ignore the files inside
 data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+# The synthetic sample workbook IS committed (it contains no real data)
+data/sample/*.xlsx
+!data/sample/pharma_sample.xlsx

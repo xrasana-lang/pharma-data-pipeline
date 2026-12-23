@@ -1,34 +1,21 @@
-# Batch_Inventory cleaning (decisions D4 and D5)
-# - reads the raw sheet, saves a cleaned Parquet file
-import pandas as pd
+"""clean_batch_inventory — DEPRECATED shim.
 
-# Load the sheet
-# - run from project root (relative path)
-df = pd.read_excel("data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx", sheet_name="Batch_Inventory")
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-# Work on a copy
-# - original df stays untouched
-cleaned = df.copy()
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
 
-# D4: bad expiry dates
-# - flag rows where Expiry_Date is before Manufacture_Date
-# - blank the date on those rows
-bad_expiry = cleaned["Expiry_Date"] < cleaned["Manufacture_Date"]
-cleaned["Expiry_Date_Flag"] = bad_expiry
-cleaned.loc[bad_expiry, "Expiry_Date"] = pd.NaT
+See README.md ("Running the project") and docs/decisions.md.
+"""
 
-# D5: missing lot numbers
-# - fill with "Unknown"
-# - Storage_Location is left alone on purpose
-cleaned["Lot_Number"] = cleaned["Lot_Number"].fillna("Unknown")
+import sys
+from pathlib import Path
 
-# Save
-# - write to data/processed as Parquet
-cleaned.to_parquet("data/processed/batch_inventory.parquet", index=False)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-# Read it back and report
-# - shape, flagged rows, missing values
-check = pd.read_parquet("data/processed/batch_inventory.parquet")
-print(check.shape)
-print("flagged rows:", check["Expiry_Date_Flag"].sum())
-print(check.isna().sum())
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("clean_batch_inventory: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())

@@ -1,35 +1,21 @@
-# Waste_Transactions link checks
-# - do waste records point at real batches and reagents?
-# - does the waste reagent match the batch reagent?
-# - read only, changes nothing
-import pandas as pd
+"""check_waste_links — DEPRECATED shim.
 
-# File path
-FILE = "data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx"
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-# Load the three tables
-waste = pd.read_excel(FILE, sheet_name="Waste_Transactions")
-batches = pd.read_excel(FILE, sheet_name="Batch_Inventory")
-reagents = pd.read_excel(FILE, sheet_name="Reagents")
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
 
-# Orphans
-# - waste values with no match in the other table
-print("waste -> batches orphans:", (~waste["Batch_ID"].isin(batches["Batch_ID"])).sum())
-print("waste -> reagents orphans:", (~waste["Reagent_ID"].isin(reagents["Reagent_ID"])).sum())
+See README.md ("Running the project") and docs/decisions.md.
+"""
 
-# Does the waste reagent match the batch reagent?
-# - suffixes tell the two Reagent_ID columns apart after the join
-joined = waste.merge(
-    batches[["Batch_ID", "Reagent_ID"]],
-    on="Batch_ID",
-    how="left",
-    suffixes=("_waste", "_batch"),
-)
-print("rows:", len(waste), "after join:", len(joined))
-print("waste reagent equals batch reagent:", (joined["Reagent_ID_waste"] == joined["Reagent_ID_batch"]).sum())
+import sys
+from pathlib import Path
 
-# Batches wasted more than once
-# - value_counts() counts waste records per batch
-per_batch = waste["Batch_ID"].value_counts()
-print("batches with waste records:", len(per_batch))
-print("batches with more than one waste record:", (per_batch > 1).sum())
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("check_waste_links: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())

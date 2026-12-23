@@ -1,9 +1,21 @@
-# Read the Data_Dictionary sheet to find out what each column is meant to record.
-import pandas as pd
+"""read_data_dictionary — DEPRECATED shim.
 
-# Path is relative, so run this from the project root.
-df = pd.read_excel("data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx", sheet_name="Data_Dictionary")
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-print(df.shape)       # (rows, columns)
-print(df.columns)     # what the dictionary records about each column
-print(df.to_string()) # to_string() prints every row, with nothing hidden by "..."
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
+
+See README.md ("Running the project") and docs/decisions.md.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("read_data_dictionary: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())

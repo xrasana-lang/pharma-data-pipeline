@@ -1,7 +1,21 @@
-import pandas as pd
-df = pd.read_excel("data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx", sheet_name="Suppliers")
-print(df.shape)
-print(df.columns)
-print(df["Supplier_Name"].value_counts())
-merck = df[df["Supplier_Name"].str.contains("merck", case=False)]
-print(merck[["Supplier_ID", "Supplier_Name", "Country"]])
+"""profile_suppliers — DEPRECATED shim.
+
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
+
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
+
+See README.md ("Running the project") and docs/decisions.md.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("profile_suppliers: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())

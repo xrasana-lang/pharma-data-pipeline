@@ -1,19 +1,21 @@
-# Duplicate PO_Number rows in Purchase_Orders
-# - read only, changes nothing
-import pandas as pd
+"""profile_duplicate_orders — DEPRECATED shim.
 
-# Load the sheet
-# - run from project root (relative path)
-df = pd.read_excel("data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx", sheet_name="Purchase_Orders")
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-# Rows that share a PO_Number
-# - keep=False marks every row in a repeated group, including the first
-# - sort so the matching rows sit next to each other
-dupes = df[df["PO_Number"].duplicated(keep=False)].sort_values("PO_Number")
-print("rows sharing a PO_Number:", len(dupes))
-print("different PO_Numbers repeated:", dupes["PO_Number"].nunique())
-print(dupes.to_string())
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
 
-# Exact copies
-# - rows identical in every column to an earlier row
-print("exact repeat rows:", df.duplicated().sum())
+See README.md ("Running the project") and docs/decisions.md.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("profile_duplicate_orders: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())
