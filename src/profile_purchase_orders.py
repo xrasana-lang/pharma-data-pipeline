@@ -1,31 +1,21 @@
-# This script looks at the Purchase_Orders sheet. It does not change anything.
-import pandas as pd
+"""profile_purchase_orders — DEPRECATED shim.
 
-# Open the Excel file and load the Purchase_Orders sheet into a table called df.
-# The path starts from the project folder, so run the script from there.
-df = pd.read_excel("data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx", sheet_name="Purchase_Orders")
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-# Show how many rows and columns the table has.
-print(df.shape)
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
 
-# Show each column's name, its type (number or text), and how many values are filled in.
-df.info()
+See README.md ("Running the project") and docs/decisions.md.
+"""
 
-# Show the first 5 rows so we can see what the data looks like.
-print(df.head().to_string())
+import sys
+from pathlib import Path
 
-# Date shapes
-# - digit -> 9, letter -> A
-# - leaves only the shape of each date
-# - count how often each shape appears
-shape = df["Order_Date"].str.replace(r"\d", "9", regex=True).str.replace(r"[A-Za-z]", "A", regex=True)
-print(shape.value_counts())
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-# Slash dates
-# - keep only rows with "/"
-# - split into first and second number
-# - count how often each is above 12
-slash = df[df["Order_Date"].str.contains("/")]
-parts = slash["Order_Date"].str.split("/", expand=True).astype(int)
-print("first number above 12:", (parts[0] > 12).sum())
-print("second number above 12:", (parts[1] > 12).sum())
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("profile_purchase_orders: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())

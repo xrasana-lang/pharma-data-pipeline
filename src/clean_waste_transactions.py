@@ -1,39 +1,21 @@
-# Waste_Transactions cleaning (decision D11)
-# - reads the raw sheet, saves a cleaned Parquet file
-import pandas as pd
+"""clean_waste_transactions — DEPRECATED shim.
 
-# File path
-FILE = "data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx"
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-# Load both sheets
-# - Reagents supplies the cost per unit
-waste = pd.read_excel(FILE, sheet_name="Waste_Transactions")
-reagents = pd.read_excel(FILE, sheet_name="Reagents")
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
 
-# Work on a copy
-# - original waste table stays untouched
-cleaned = waste.copy()
+See README.md ("Running the project") and docs/decisions.md.
+"""
 
-# D11: waste cost
-# - keep the recorded cost in Waste_Cost_Original_ZAR
-# - add each reagent's cost per unit
-# - Waste_Cost_ZAR = Quantity_Wasted x Cost_Per_Unit_ZAR
-# - drop the helper column afterwards
-cleaned["Waste_Cost_Original_ZAR"] = cleaned["Waste_Cost_ZAR"]
-cleaned = cleaned.merge(reagents[["Reagent_ID", "Cost_Per_Unit_ZAR"]], on="Reagent_ID", how="left")
-cleaned["Waste_Cost_ZAR"] = cleaned["Quantity_Wasted"] * cleaned["Cost_Per_Unit_ZAR"]
-cleaned = cleaned.drop(columns="Cost_Per_Unit_ZAR")
+import sys
+from pathlib import Path
 
-# Save
-# - write to data/processed as Parquet
-cleaned.to_parquet("data/processed/waste_transactions.parquet", index=False)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-# Read it back and report
-# - shape, types, missing values
-# - total of each cost column
-check = pd.read_parquet("data/processed/waste_transactions.parquet")
-print(check.shape)
-print(check.dtypes)
-print("missing values:", check.isna().sum().sum())
-print("total recorded cost:", check["Waste_Cost_Original_ZAR"].sum())
-print("total calculated cost:", check["Waste_Cost_ZAR"].sum())
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("clean_waste_transactions: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())

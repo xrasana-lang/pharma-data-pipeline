@@ -116,6 +116,7 @@ See the full audit-style matrix in [`docs/decision-matrix.md`](docs/decision-mat
 .
 ├── data/
 │   ├── raw/                 # confidential source workbooks; not committed
+│   ├── sample/              # synthetic sample workbook (committed; no real data)
 │   └── processed/           # generated typed Parquet outputs; not committed
 ├── docs/
 │   ├── architecture.mmd     # source-controlled pipeline diagram
@@ -123,31 +124,37 @@ See the full audit-style matrix in [`docs/decision-matrix.md`](docs/decision-mat
 │   ├── decision-matrix.md   # visual summary of treatment and confidence
 │   ├── decisions.md         # evidence and reasoning for decisions
 │   └── visual-quality-summary.md
-├── src/
-│   ├── profile_*.py         # source-table profiling scripts
-│   ├── clean_*.py           # cleaning and transformation scripts
-│   └── check_*.py           # validation and relationship checks
+├── src/pharma_pipeline/     # pipeline package: config, clean, checks, profile
+├── tests/                   # pytest suite — one test module per decision rule
+├── run_pipeline.py          # single entry point (clean -> Parquet -> checks -> manifest)
 ├── pyproject.toml
 └── uv.lock
 ```
 
 ## Running the project
 
-The source workbooks are not distributed with the repository. To run the pipeline with authorised data:
+The confidential source workbooks are not distributed with the repository, but a synthetic sample with the same schema and planted defects is committed at `data/sample/pharma_sample.xlsx` (regenerate it any time with `uv run python -m pharma_pipeline.sample_data`). Try the whole pipeline on the sample:
 
 ```bash
 uv sync
-uv run python src/profile_suppliers.py
-uv run python src/clean_suppliers.py
-uv run python src/check_reagents.py
+uv run python run_pipeline.py --sample
 ```
 
-The scripts expect the authorised Excel workbooks in `data/raw/` and write generated outputs to `data/processed/`.
+With authorised data in `data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx`, run the same command without `--sample`. The pipeline writes typed Parquet plus a `run_manifest.json` (input hash, rows in/out, per-decision counts, check results) to `data/processed/`, and exits non-zero if any FAIL-severity check fails. WARN-severity findings are the documented-not-fixed issues (D2, D6, D8, D10, D12) — reported, never hidden.
+
+Run the test suite and linter with:
+
+```bash
+uv run pytest -q
+uv run ruff check src tests run_pipeline.py
+```
+
+CI (`.github/workflows/ci.yml`) runs ruff, pytest, and a smoke-run on the sample for Python 3.12 and 3.13 on every push and pull request.
 
 ## What this demonstrates
 
 - Python-based ingestion, profiling, transformation, and validation
-- Reproducible environments with `uv` and a locked dependency set
+- Reproducible environments with `uv` and a locked dependency set, plus automated tests and CI
 - Handling inconsistent dates, labels, identifiers, missing values, and invalid records
 - Data-quality checks across tables and business relationships
 - Typed Parquet outputs for downstream analysis
@@ -157,6 +164,6 @@ The scripts expect the authorised Excel workbooks in `data/raw/` and write gener
 
 ## Limitations and next steps
 
-This is a portfolio learning project rather than a production deployment. The source data is synthetic and the raw workbooks are confidential, so the repository focuses on pipeline design, quality reasoning, reproducibility, and documentation.
+This is a portfolio learning project rather than a production deployment. The confidential workbooks are not distributed; the committed sample is synthetic and smaller than the real data, so the evidence snapshot above comes from the documented decisions, not from the sample. The repository focuses on pipeline design, quality reasoning, reproducibility, and documentation.
 
-The next engineering steps are to add automated unit tests, a database target, orchestration with Airflow or Prefect, structured logging, and a CI workflow that runs the checks on every change.
+Next steps: a generated HTML quality report from the run manifest, and loading the cleaned Parquet into DuckDB/Postgres so the relationship checks can also run as SQL.

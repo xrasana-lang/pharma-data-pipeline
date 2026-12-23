@@ -1,22 +1,21 @@
-# Check the cleaned Purchase_Orders against the original
-# - read only, changes nothing
-import pandas as pd
+"""check_purchase_orders — DEPRECATED shim.
 
-# Load both versions
-# - raw = original Excel sheet
-# - clean = saved Parquet file
-raw = pd.read_excel("data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx", sheet_name="Purchase_Orders")
-clean = pd.read_parquet("data/processed/purchase_orders.parquet")
+The standalone profile/clean/check scripts were replaced by the
+``pharma_pipeline`` package with a single entry point. Run instead:
 
-# Same size?
-# - rows only (clean has extra columns)
-print("same rows:", len(raw) == len(clean))
-print("new columns:", set(clean.columns) - set(raw.columns))
+    uv run python run_pipeline.py --sample   # synthetic sample data
+    uv run python run_pipeline.py            # authorised workbook
 
-# Rows changed per column
-# - a row counts as changed if the values differ
-# - two missing values count as the same
-for col in raw.columns:
-    differs = ~((raw[col] == clean[col]) | (raw[col].isna() & clean[col].isna()))
-    print(col, "rows changed:", differs.sum())
-    
+See README.md ("Running the project") and docs/decisions.md.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+from pharma_pipeline.pipeline import main  # noqa: E402
+
+if __name__ == "__main__":
+    print("check_purchase_orders: deprecated — delegating to run_pipeline.py", file=sys.stderr)
+    sys.exit(main())
