@@ -5,3 +5,4 @@ numbered decision in ``docs/decisions.md`` (D1-D12).
 """
 
 __version__ = "0.2.0"
+__version__ = "0.3.0"

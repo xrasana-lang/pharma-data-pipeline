@@ -20,8 +20,15 @@ import pandas as pd
 
 from . import __version__
 from .checks import check_cleaned_tables
-from .clean import CLEANERS, clean_waste_transactions
-from .config import PROCESSED_DIR, RAW_FILE, SAMPLE_FILE, SHEETS, processed_path
+from .clean import (
+    CLEANERS,
+    add_batch_flags,
+    add_receipt_flags,
+    add_waste_flags,
+    clean_waste_transactions,
+)
+from .config import PROCESSED_DIR, RAW_FILE, SAMPLE_FILE, SHEETS, processed_path, validate_tables
+from .profile import profile_workbook
 
 log = logging.getLogger(__name__)
 
@@ -35,13 +42,18 @@ def sha256_of(path: Path) -> str:
 
 
 def load_workbook(path: Path) -> dict[str, pd.DataFrame]:
-    """Load every expected sheet; missing sheets are a hard error."""
+    """Load every expected sheet and validate the schema contract.
+
+    Missing sheets or required columns are a hard error here, with a
+    message naming the sheet/column — instead of a KeyError later.
+    """
     tables: dict[str, pd.DataFrame] = {}
     with pd.ExcelFile(path) as xls:
         for name, sheet in SHEETS.items():
             if sheet not in xls.sheet_names:
                 raise ValueError(f"Workbook {path} is missing sheet {sheet!r}")
             tables[name] = xls.parse(sheet)
+    validate_tables(tables, source=path)
     return tables
 
 
@@ -49,6 +61,7 @@ def run(input_file: Path, output_dir: Path, manifest_path: Path | None = None) -
     """Run the full pipeline. Returns 0 on success, 1 on FAIL checks."""
     output_dir.mkdir(parents=True, exist_ok=True)
     raw = load_workbook(input_file)
+    profiles = profile_workbook(raw)
 
     cleaned: dict[str, pd.DataFrame] = {}
     stats: dict[str, dict] = {}
@@ -63,6 +76,22 @@ def run(input_file: Path, output_dir: Path, manifest_path: Path | None = None) -
         len(raw["waste_transactions"]),
         len(cleaned["waste_transactions"]),
     )
+
+    # Cross-table WARN flags (D6/D10/D12): additive columns only — no
+    # values are altered, but the documented limitations now travel
+    # with the cleaned tables for every downstream user.
+    cleaned["goods_receipts"], receipt_stats = add_receipt_flags(
+        cleaned["goods_receipts"], cleaned["purchase_orders"]
+    )
+    stats["goods_receipts"].update(receipt_stats)
+    cleaned["batch_inventory"], batch_stats = add_batch_flags(
+        cleaned["batch_inventory"], cleaned["storage_locations"]
+    )
+    stats["batch_inventory"].update(batch_stats)
+    cleaned["waste_transactions"], waste_stats = add_waste_flags(
+        cleaned["waste_transactions"], cleaned["batch_inventory"]
+    )
+    stats["waste_transactions"].update(waste_stats)
 
     for name, frame in cleaned.items():
         frame.to_parquet(processed_path(name) if output_dir == PROCESSED_DIR else output_dir / f"{name}.parquet", index=False)
@@ -84,6 +113,7 @@ def run(input_file: Path, output_dir: Path, manifest_path: Path | None = None) -
                 "rows_out": len(cleaned[name]),
                 "columns_out": list(cleaned[name].columns),
                 "decision_stats": stats.get(name, {}),
+                "profile": profiles.get(name, {}),
             }
             for name in cleaned
         },
