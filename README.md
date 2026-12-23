@@ -153,6 +153,18 @@ uv run python -m pharma_pipeline.report
 
 This writes `data/processed/quality_report.html` (evidence scorecard, D10 receipt-lag histogram, D11 cost reconciliation, waste breakdowns, batch status + interventions, missingness, check table) plus individual charts in `data/processed/charts/`. Everything is computed from the current Parquet outputs and manifest, so the visuals always match the data.
 
+The pipeline also writes **analysis tables** answering why stock is wasted, using only the columns D10/D12 deem trustworthy (waste's own reason/reagent/department/date/quantity/cost; planned lead times from D3-verified dates; never the unreliable receipt/waste-batch links):
+
+- `waste_summary.parquet` — waste quantity and recalculated cost by reason, department, and reagent
+- `expiry_risk.parquet` — Active batches expiring within 90/180/365 days, with value at risk at current unit cost
+- `supplier_lead_times.parquet` — planned lead-time stats per supplier
+
+Verify the pandas checks against SQL with the DuckDB layer (loads the Parquet files, exposes analysis views, asserts SQL/pandas parity on every relationship check):
+
+```bash
+uv run python -m pharma_pipeline.duckdb_layer
+```
+
 The cleaned tables also carry the WARN limitations as flag columns, so they travel with the data: `Receipt_Before_Order_Flag` and `Days_Order_To_Receipt` (D10) on receipts; `Waste_Before_Manufacture_Flag`, `Waste_Before_Expiry_Flag`, `Expired_Reason_On_NonExpired_Batch_Flag` and `Reagent_Mismatch_With_Batch_Flag` (D12) on waste; `Storage_Type_Range_Mismatch_Flag` (D6) on batches. Input sheets are validated against schema contracts in `config.py` at load time.
 
 Run the test suite and linter with:
@@ -162,7 +174,7 @@ uv run pytest -q
 uv run ruff check src tests run_pipeline.py
 ```
 
-CI (`.github/workflows/ci.yml`) runs ruff, pytest, and a smoke-run on the sample for Python 3.12 and 3.13 on every push and pull request.
+CI (`.github/workflows/ci.yml`) runs ruff, pytest with a coverage gate, and smoke-runs the pipeline, report generator, and DuckDB parity checks on the sample for Python 3.12 and 3.13 on every push and pull request. A separate workflow publishes the sample-based quality report to GitHub Pages, and gitleaks scans history to guarantee no confidential data or credentials enter the repo.
 
 ## What this demonstrates
 
@@ -179,4 +191,4 @@ CI (`.github/workflows/ci.yml`) runs ruff, pytest, and a smoke-run on the sample
 
 This is a portfolio learning project rather than a production deployment. The confidential workbooks are not distributed; the committed sample is synthetic and smaller than the real data, so the evidence snapshot above comes from the documented decisions, not from the sample. The repository focuses on pipeline design, quality reasoning, reproducibility, and documentation.
 
-Next steps: an analytical layer answering why reagent stock is wasted (using only the columns D10/D12 deem trustworthy), and loading the cleaned Parquet into DuckDB so the relationship checks can also run as SQL.
+Next steps: deeper integrity checks (batch→storage and waste→batch/reagent orphans, duplicate-key detection), property-based tests for the date parser and PO-repair guard, and a golden-file regression test using anonymised aggregate counts from the real data.

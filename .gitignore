@@ -24,3 +24,5 @@ data/processed/*
 # The synthetic sample workbook IS committed (it contains no real data)
 data/sample/*.xlsx
 !data/sample/pharma_sample.xlsx
+.coverage
+htmlcov/

@@ -19,6 +19,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import __version__
+from .analysis import build_analysis_tables
 from .checks import check_cleaned_tables
 from .clean import (
     CLEANERS,
@@ -96,6 +97,18 @@ def run(input_file: Path, output_dir: Path, manifest_path: Path | None = None) -
     for name, frame in cleaned.items():
         frame.to_parquet(processed_path(name) if output_dir == PROCESSED_DIR else output_dir / f"{name}.parquet", index=False)
 
+    # Analytical layer (trusted columns only — see analysis.py). Written
+    # alongside the cleaned tables; failures here must not mask check
+    # results, so they are logged and recorded in the manifest.
+    analysis_tables: dict[str, pd.DataFrame] = {}
+    try:
+        analysis_tables = build_analysis_tables(cleaned)
+        for name, frame in analysis_tables.items():
+            frame.to_parquet(output_dir / f"{name}.parquet", index=False)
+            log.info("analysis %s: %d rows", name, len(frame))
+    except Exception:
+        log.exception("Analysis layer failed; continuing with cleaned tables only")
+
     report = check_cleaned_tables(cleaned)
     for result in report.results:
         level = logging.ERROR if result.severity == "fail" and not result.passed else logging.INFO
@@ -116,6 +129,10 @@ def run(input_file: Path, output_dir: Path, manifest_path: Path | None = None) -
                 "profile": profiles.get(name, {}),
             }
             for name in cleaned
+        },
+        "analysis_tables": {
+            name: {"rows": len(frame), "columns_out": list(frame.columns)}
+            for name, frame in analysis_tables.items()
         },
         "checks": report.to_dict(),
     }
