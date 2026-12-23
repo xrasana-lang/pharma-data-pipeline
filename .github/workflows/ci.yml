@@ -20,7 +20,8 @@ jobs:
       - name: Install dependencies
         run: uv sync --group dev
       - name: Lint
-        run: uv run ruff check src tests run_pipeline.py
+        # Lint scope excludes the deprecated shim scripts in src/*.py
+        run: uv run ruff check src/pharma_pipeline tests run_pipeline.py
       - name: Test
         run: uv run pytest -q
       - name: Smoke-run pipeline on synthetic sample
