@@ -28,3 +28,5 @@ jobs:
         run: |
           uv run python -m pharma_pipeline.sample_data
           uv run python run_pipeline.py --sample
+      - name: Smoke-run report generator
+        run: uv run python -m pharma_pipeline.report

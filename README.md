@@ -4,9 +4,11 @@
 
 <div align="center">
 
-![Python](https://img.shields.io/badge/Python-3.14%2B-3776AB?logo=python&logoColor=white)
+[![CI](https://github.com/xrasana-lang/pharma-data-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/xrasana-lang/pharma-data-pipeline/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)
 ![Pandas](https://img.shields.io/badge/Pandas-data%20processing-150458?logo=pandas&logoColor=white)
 ![Parquet](https://img.shields.io/badge/Output-Parquet-50ABF1)
+![License](https://img.shields.io/badge/License-MIT-green)
 ![Status](https://img.shields.io/badge/Status-portfolio%20project-0F766E)
 
 </div>
@@ -125,6 +127,7 @@ See the full audit-style matrix in [`docs/decision-matrix.md`](docs/decision-mat
 │   ├── decisions.md         # evidence and reasoning for decisions
 │   └── visual-quality-summary.md
 ├── src/pharma_pipeline/     # pipeline package: config, clean, checks, profile
+├── src/pharma_pipeline/     # pipeline package: config, clean, checks, profile, report
 ├── tests/                   # pytest suite — one test module per decision rule
 ├── run_pipeline.py          # single entry point (clean -> Parquet -> checks -> manifest)
 ├── pyproject.toml
@@ -141,6 +144,16 @@ uv run python run_pipeline.py --sample
 ```
 
 With authorised data in `data/raw/Ubuntu_Pharma_Inventory_Dataset.xlsx`, run the same command without `--sample`. The pipeline writes typed Parquet plus a `run_manifest.json` (input hash, rows in/out, per-decision counts, check results) to `data/processed/`, and exits non-zero if any FAIL-severity check fails. WARN-severity findings are the documented-not-fixed issues (D2, D6, D8, D10, D12) — reported, never hidden.
+
+Generate the HTML quality report and chart PNGs from the latest run with:
+
+```bash
+uv run python -m pharma_pipeline.report
+```
+
+This writes `data/processed/quality_report.html` (evidence scorecard, D10 receipt-lag histogram, D11 cost reconciliation, waste breakdowns, batch status + interventions, missingness, check table) plus individual charts in `data/processed/charts/`. Everything is computed from the current Parquet outputs and manifest, so the visuals always match the data.
+
+The cleaned tables also carry the WARN limitations as flag columns, so they travel with the data: `Receipt_Before_Order_Flag` and `Days_Order_To_Receipt` (D10) on receipts; `Waste_Before_Manufacture_Flag`, `Waste_Before_Expiry_Flag`, `Expired_Reason_On_NonExpired_Batch_Flag` and `Reagent_Mismatch_With_Batch_Flag` (D12) on waste; `Storage_Type_Range_Mismatch_Flag` (D6) on batches. Input sheets are validated against schema contracts in `config.py` at load time.
 
 Run the test suite and linter with:
 
@@ -166,4 +179,4 @@ CI (`.github/workflows/ci.yml`) runs ruff, pytest, and a smoke-run on the sample
 
 This is a portfolio learning project rather than a production deployment. The confidential workbooks are not distributed; the committed sample is synthetic and smaller than the real data, so the evidence snapshot above comes from the documented decisions, not from the sample. The repository focuses on pipeline design, quality reasoning, reproducibility, and documentation.
 
-Next steps: a generated HTML quality report from the run manifest, and loading the cleaned Parquet into DuckDB/Postgres so the relationship checks can also run as SQL.
+Next steps: an analytical layer answering why reagent stock is wasted (using only the columns D10/D12 deem trustworthy), and loading the cleaned Parquet into DuckDB so the relationship checks can also run as SQL.

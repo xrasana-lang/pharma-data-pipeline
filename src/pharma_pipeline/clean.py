@@ -102,10 +102,13 @@ def clean_batch_inventory(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 
 def clean_goods_receipts(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    """Type the receipts table (no value repairs — see D10).
+    """Type receipts and add D10 flags (no value repairs).
 
-    Receipt dates are parsed to a real date type; every other value is
-    preserved so the documented link problems stay visible, not hidden.
+    Receipt dates are parsed to a real date type. Cross-table flags
+    (``Days_Order_To_Receipt``, ``Receipt_Before_Order_Flag``) need the
+    cleaned purchase orders, so they are added by
+    :func:`add_receipt_flags` in the pipeline — this function only types
+    the table itself. Values are never altered (D10: documented, not fixed).
     """
     cleaned = df.copy()
     if "Actual_Receipt_Date" in cleaned.columns:
@@ -115,9 +118,58 @@ def clean_goods_receipts(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return cleaned, {"rows": len(cleaned)}
 
 
+def add_receipt_flags(receipts: pd.DataFrame, orders: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """D10: flag receipts dated before their order (values untouched).
+
+    Adds ``Days_Order_To_Receipt`` and ``Receipt_Before_Order_Flag`` so the
+    unreliable order-to-receipt link is visible to every downstream user,
+    not just in the docs. Receipts with no matching order get NaN days.
+    """
+    cleaned = receipts.copy()
+    joined = cleaned.merge(orders[["PO_Number", "Order_Date"]], on="PO_Number", how="left")
+    assert len(joined) == len(cleaned), "D10 flag join changed the receipts row count"
+    days = (joined["Actual_Receipt_Date"] - joined["Order_Date"]).dt.days
+    cleaned["Days_Order_To_Receipt"] = days
+    cleaned["Receipt_Before_Order_Flag"] = days < 0
+    n_neg = int((days < 0).sum())
+    n_orphan = int(joined["Order_Date"].isna().sum())
+    return cleaned, {"receipts_before_order": n_neg, "receipts_without_order": n_orphan}
+
+
 def clean_storage_locations(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Pass-through typing for Storage_Locations (see D6 — not fixed)."""
     return df.copy(), {"rows": len(df)}
+
+
+# D6: expected temperature range per storage type (domain reference only —
+# mismatches are flagged, never "corrected", per docs/decisions.md D6).
+EXPECTED_TEMPERATURE = {
+    "Freezer": "-20C",
+    "Refrigerator": "2-8C",
+    "Ambient": "15-25C",
+}
+
+
+def add_batch_flags(batches: pd.DataFrame, locations: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """D6: flag batches whose storage type/range combination disagrees.
+
+    Joins ``Storage_Code`` to Storage_Locations and adds
+    ``Storage_Type``, ``Temperature_Range`` and
+    ``Storage_Type_Range_Mismatch_Flag``. Batches with no storage code
+    (D5) keep missing values — no placeholder is invented for a join key.
+    """
+    cleaned = batches.copy()
+    lookup = locations.drop_duplicates("Storage_Code")[
+        ["Storage_Code", "Storage_Type", "Temperature_Range"]
+    ]
+    joined = cleaned.merge(lookup, on="Storage_Code", how="left")
+    assert len(joined) == len(cleaned), "D6 flag join changed the batches row count"
+    expected = joined["Storage_Type"].map(EXPECTED_TEMPERATURE)
+    mismatch = joined["Temperature_Range"].notna() & (joined["Temperature_Range"] != expected)
+    cleaned["Storage_Type"] = joined["Storage_Type"]
+    cleaned["Temperature_Range"] = joined["Temperature_Range"]
+    cleaned["Storage_Type_Range_Mismatch_Flag"] = mismatch
+    return cleaned, {"storage_mismatch_flagged": int(mismatch.sum())}
 
 
 def clean_waste_transactions(
@@ -138,6 +190,43 @@ def clean_waste_transactions(
     cleaned = cleaned.drop(columns="Cost_Per_Unit_ZAR")
     n_no_reagent = int(cleaned["Waste_Cost_ZAR"].isna().sum())
     return cleaned, {"waste_rows_without_reagent_cost": n_no_reagent}
+
+
+def add_waste_flags(
+    waste: pd.DataFrame, batches: pd.DataFrame
+) -> tuple[pd.DataFrame, dict]:
+    """D12: flag waste records that disagree with their batch.
+
+    Adds ``Waste_Before_Manufacture_Flag``, ``Waste_Before_Expiry_Flag``
+    (for Expired-reason records), ``Expired_Reason_On_NonExpired_Batch_Flag``
+    and ``Reagent_Mismatch_With_Batch_Flag``. Values are never altered —
+    the flags make the unreliable waste-to-batch link visible downstream,
+    per the D12 rule to analyse waste by its own columns.
+    """
+    cleaned = waste.copy()
+    lookup = batches.drop_duplicates("Batch_ID")[
+        ["Batch_ID", "Reagent_ID", "Manufacture_Date", "Expiry_Date", "Current_Status"]
+    ]
+    joined = cleaned.merge(
+        lookup, on="Batch_ID", how="left", suffixes=("_waste", "_batch")
+    )
+    assert len(joined) == len(cleaned), "D12 flag join changed the waste row count"
+    before_made = (joined["Date"] - joined["Manufacture_Date"]).dt.days < 0
+    is_expired_reason = joined["Waste_Reason"] == "Expired"
+    before_expiry = is_expired_reason & ((joined["Date"] - joined["Expiry_Date"]).dt.days < 0)
+    expired_on_active = is_expired_reason & (joined["Current_Status"] != "Expired")
+    reagent_mismatch = joined["Reagent_ID_waste"] != joined["Reagent_ID_batch"]
+    cleaned["Waste_Before_Manufacture_Flag"] = before_made
+    cleaned["Waste_Before_Expiry_Flag"] = before_expiry
+    cleaned["Expired_Reason_On_NonExpired_Batch_Flag"] = expired_on_active
+    cleaned["Reagent_Mismatch_With_Batch_Flag"] = reagent_mismatch
+    stats = {
+        "waste_before_manufacture": int(before_made.sum()),
+        "waste_before_expiry_expired_reason": int(before_expiry.sum()),
+        "expired_reason_on_non_expired_batch": int(expired_on_active.sum()),
+        "reagent_mismatch_with_batch": int(reagent_mismatch.sum()),
+    }
+    return cleaned, stats
 
 
 # Table name -> cleaner. Waste needs two inputs, handled in pipeline.py.

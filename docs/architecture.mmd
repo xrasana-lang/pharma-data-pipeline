@@ -1,37 +1,40 @@
 flowchart LR
-    subgraph INPUT["Confidential inputs"]
-        RAW["Excel workbooks\nraw operational records"]
+    subgraph INPUT["1 · Inputs"]
+        RAW["Excel workbook<br/>8 sheets · confidential"]
+        SAMPLE["Synthetic sample<br/>data/sample/pharma_sample.xlsx<br/>same schema + planted defects"]
     end
 
-    subgraph PREP["Prepare and understand"]
-        PROFILE["Profile tables\nnulls · types · duplicates"]
-        CLEAN["Clean and standardise\ndates · labels · identifiers"]
+    subgraph PREP["2 · Profile and clean — pharma_pipeline/clean.py"]
+        PROFILE["Profile<br/>nulls · types · duplicates"]
+        CLEAN["Clean by decision D1–D12<br/>dates · labels · identifiers · costs<br/>originals preserved + flags"]
     end
 
-    subgraph QUALITY["Quality gates"]
-        FIELD["Field checks\nvalidity · ranges · missingness"]
-        REL["Relationship checks\nkeys · dates · cross-table links"]
-        RULES["Business-rule checks\ncosts · expiry · sequences"]
+    subgraph QUALITY["3 · Quality gates — checks.py (exit codes)"]
+        FAILB["FAIL checks<br/>D1 · D3 · D4 · D7 · D9 · D11 invariants<br/>non-zero exit on regression"]
+        WARNB["WARN checks<br/>D2 · D6 · D10 · D12 documented-not-fixed<br/>reported, never hidden"]
     end
 
-    subgraph OUTPUT["Trusted outputs"]
-        PARQUET["Typed Parquet\ndata/processed/"]
-        FINDINGS["Findings and flags\ntraceable decisions"]
+    subgraph OUTPUT["4 · Trusted outputs — data/processed/"]
+        PARQUET["Typed Parquet<br/>7 tables + WARN flag columns"]
+        MANIFEST["run_manifest.json<br/>input SHA-256 · rows in/out<br/>profiles · per-decision counts · checks"]
+        REPORT["HTML quality report<br/>generated from manifest + Parquet"]
     end
 
-    RAW --> PROFILE --> CLEAN --> PARQUET
-    PARQUET --> FIELD
-    PARQUET --> REL
-    PARQUET --> RULES
-    FIELD --> FINDINGS
-    REL --> FINDINGS
-    RULES --> FINDINGS
+    RAW --> PROFILE
+    SAMPLE -.->|"same path, --sample"| PROFILE
+    PROFILE --> CLEAN --> PARQUET
+    PARQUET --> FAILB
+    PARQUET --> WARNB
+    FAILB --> MANIFEST
+    WARNB --> MANIFEST
+    MANIFEST --> REPORT
+    PARQUET -.->|"report reads<br/>cleaned tables"| REPORT
 
     classDef source fill:#E0F2FE,stroke:#0284C7,color:#0C4A6E
     classDef process fill:#ECFDF5,stroke:#0F766E,color:#134E4A
     classDef quality fill:#FFF7ED,stroke:#EA580C,color:#7C2D12
-    classDef output fill:#F0FDF4,stroke:#16A34A,color:#14532D
-    class RAW source
+    classDef output fill:#F0F2FE,stroke:#4338CA,color:#312E81
+    class RAW,SAMPLE source
     class PROFILE,CLEAN process
-    class FIELD,REL,RULES quality
-    class PARQUET,FINDINGS output
+    class FAILB,WARNB quality
+    class PARQUET,MANIFEST,REPORT output
