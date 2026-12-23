@@ -23,10 +23,12 @@ jobs:
         # Lint scope excludes the deprecated shim scripts in src/*.py
         run: uv run ruff check src/pharma_pipeline tests run_pipeline.py
       - name: Test
-        run: uv run pytest -q
+        run: uv run pytest -q --cov=pharma_pipeline --cov-report=term-missing --cov-fail-under=60
       - name: Smoke-run pipeline on synthetic sample
         run: |
           uv run python -m pharma_pipeline.sample_data
           uv run python run_pipeline.py --sample
       - name: Smoke-run report generator
         run: uv run python -m pharma_pipeline.report
+      - name: DuckDB parity checks
+        run: uv run python -m pharma_pipeline.duckdb_layer

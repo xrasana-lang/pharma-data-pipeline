@@ -1,0 +1,52 @@
+name: Publish quality report
+
+# Regenerates the HTML quality report from the synthetic sample and
+# publishes it to GitHub Pages. The report is labelled sample-based;
+# with authorised data, run the same steps locally instead.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/pharma_pipeline/**"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: uv sync --group dev
+      - name: Build report from synthetic sample
+        run: |
+          uv run python -m pharma_pipeline.sample_data
+          uv run python run_pipeline.py --sample
+          uv run python -m pharma_pipeline.report
+      - name: Stage site
+        run: |
+          mkdir -p site
+          cp data/processed/quality_report.html site/index.html
+          cp -r data/processed/charts site/charts
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -4,6 +4,20 @@ All notable changes to this project are documented here, following
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- Analytical layer (`pharma_pipeline.analysis`) answering why stock is
+  wasted, using only D10/D12-trusted columns: `waste_summary`,
+  `expiry_risk` (90/180/365-day horizons with value at risk), and
+  `supplier_lead_times` (planned dates only, per D3).
+- DuckDB layer (`pharma_pipeline.duckdb_layer`): loads cleaned Parquet,
+  exposes analysis views, and asserts SQL/pandas parity on every
+  relationship check.
+- GitHub Pages workflow publishing the sample-based quality report;
+  gitleaks secrets scan; Dependabot; pre-commit config (ruff + gitleaks);
+  CI coverage gate (60%) and DuckDB parity step.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
