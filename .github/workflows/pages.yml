@@ -45,7 +45,7 @@ jobs:
           cp data/processed/quality_report.html site/index.html
           cp -r data/processed/charts site/charts
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
       - id: deployment
